@@ -85,6 +85,7 @@ public class PostLikeServiceImpl implements PostLikeService {
                 .displayname(postLikeEntity.getUserEntity().getDisplayName())
                 .likedAt(postLikeEntity.getCreatedDate())
                 .build();
+
         return postLikeDTO;
     }
 
@@ -98,7 +99,7 @@ public class PostLikeServiceImpl implements PostLikeService {
     @Override
     public PostCountDTO getLikeCount(Long postId) {
         PostEntity postEntity = postRepository.findById(postId)
-                .orElseThrow(() -> new ResourceNotFoundException("No tfound"));
+                .orElseThrow(() -> new ResourceNotFoundException("Not found"));
         long count = postLikeRepository.countByPostEntity_Id(postId);
         return PostCountDTO.builder()
                 .title(postEntity.getTitle())

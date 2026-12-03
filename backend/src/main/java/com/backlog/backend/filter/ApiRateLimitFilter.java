@@ -38,7 +38,7 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
 
     public ApiRateLimitFilter(
             ProxyManager<String> proxyManager,
-            @Value("${app.rate-limit.api.read.capacity:100}") long readCapacity,
+            @Value("${app.rate-limit.api.read.capacity:5}") long readCapacity,
             @Value("${app.rate-limit.api.read.refill-tokens:100}") long readRefillTokens,
             @Value("${app.rate-limit.api.write.capacity:30}") long writeCapacity,
             @Value("${app.rate-limit.api.write.refill-tokens:30}") long writeRefillTokens,

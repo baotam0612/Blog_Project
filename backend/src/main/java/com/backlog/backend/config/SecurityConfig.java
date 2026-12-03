@@ -1,31 +1,31 @@
 package com.backlog.backend.config;
 
-import com.backlog.backend.model.dto.UserAuthCacheDTO;
-import com.backlog.backend.service.TokenHash;
-import com.backlog.backend.service.TokenBlacklistService;
-import com.backlog.backend.service.UserAuthCacheService;
 import com.backlog.backend.filter.ApiRateLimitFilter;
+import com.backlog.backend.model.dto.UserAuthCacheDTO;
+import com.backlog.backend.service.TokenBlacklistService;
+import com.backlog.backend.service.TokenHash;
+import com.backlog.backend.service.UserAuthCacheService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
-import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.BadJwtException;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.config.http.SessionCreationPolicy;
 
 import javax.crypto.spec.SecretKeySpec;
 import java.util.Base64;
@@ -93,10 +93,9 @@ public class SecurityConfig {
     }
 
 
-
     //Nhận chuỗi JWT, kiểm tra chữ ký, expiry, blacklist; rồi trả về object Jwt
     @Bean
-    JwtDecoder jwtDecoder(TokenBlacklistService tokenBlacklistService){
+    JwtDecoder jwtDecoder(TokenBlacklistService tokenBlacklistService) {
 
         // gồm 2 thông số secret va algo
         byte[] secret = Base64.getDecoder().decode(SIGNER_KEY);
@@ -121,7 +120,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    PasswordEncoder passwordEncoder(){
+    PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder(10);
     }
 
