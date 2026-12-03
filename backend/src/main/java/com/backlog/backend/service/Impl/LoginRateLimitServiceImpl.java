@@ -1,8 +1,11 @@
 package com.backlog.backend.service.Impl;
 
 import com.backlog.backend.service.LoginRateLimitService;
-import org.redisson.api.RAtomicLong;
-import org.redisson.api.RedissonClient;
+import io.github.bucket4j.Bandwidth;
+import io.github.bucket4j.BucketConfiguration;
+import io.github.bucket4j.Refill;
+import io.github.bucket4j.distributed.BucketProxy;
+import io.github.bucket4j.distributed.proxy.ProxyManager;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -16,56 +19,68 @@ public class LoginRateLimitServiceImpl implements LoginRateLimitService {
 
     private static final String LOGIN_RATE_PREFIX = "rate:login:";
 
-    private final RedissonClient redissonClient;
-    private final long userLimit;
-    private final long ipLimit;
-    private final Duration interval;
+    private final ProxyManager<String> proxyManager;
+    private final long userCapacity;
+    private final long ipCapacity;
+    private final long userRefillTokens;
+    private final long ipRefillTokens;
+    private final Duration refillPeriod;
 
     public LoginRateLimitServiceImpl(
-            RedissonClient redissonClient,
-            @Value("${app.redis.login-rate-limit.per-user:5}") long userLimit,
-            @Value("${app.redis.login-rate-limit.per-ip:20}") long ipLimit,
-            @Value("${app.redis.login-rate-limit.interval-seconds:60}") long intervalSeconds
+            ProxyManager<String> proxyManager,
+            @Value("${app.rate-limit.login.user.capacity:5}") long userCapacity,
+            @Value("${app.rate-limit.login.ip.capacity:20}") long ipCapacity,
+            @Value("${app.rate-limit.login.user.refill-tokens:5}") long userRefillTokens,
+            @Value("${app.rate-limit.login.ip.refill-tokens:20}") long ipRefillTokens,
+            @Value("${app.rate-limit.login.refill-seconds:60}") long refillSeconds
     ) {
-        this.redissonClient = redissonClient;
-        this.userLimit = userLimit;
-        this.ipLimit = ipLimit;
-        this.interval = Duration.ofSeconds(intervalSeconds);
+        this.proxyManager = proxyManager;
+        this.userCapacity = userCapacity;
+        this.ipCapacity = ipCapacity;
+        this.userRefillTokens = userRefillTokens;
+        this.ipRefillTokens = ipRefillTokens;
+        this.refillPeriod = Duration.ofSeconds(refillSeconds);
+    }
+
+    private BucketConfiguration createConfiguration(long capacity, long refillTokens){
+        Bandwidth limit = Bandwidth.classic(
+                capacity,
+                Refill.greedy(refillTokens, refillPeriod)
+        );
+        return BucketConfiguration.builder()
+                .addLimit(limit)
+                .build();
     }
 
     @Override
     public void checkAllowed(String username, String ipAddress) {
-        if (failureCount(userKey(username)) >= userLimit
-                || failureCount(ipKey(ipAddress)) >= ipLimit) {
+        BucketProxy userBucket = proxyManager.builder()
+                .build(
+                        userKey(username),
+                        () -> createConfiguration(userCapacity, userRefillTokens)
+                );
+
+        BucketProxy ipBucket = proxyManager.builder()
+                .build(
+                        ipKey(ipAddress),
+                        () -> createConfiguration(ipCapacity, ipRefillTokens)
+                );
+
+        boolean userAllowed = userBucket.tryConsume(1);
+        boolean ipAllowed = ipBucket.tryConsume(1);
+
+        if (!userAllowed || !ipAllowed) {
             throw new ResponseStatusException(
                     HttpStatus.TOO_MANY_REQUESTS,
                     "Bạn đăng nhập quá nhiều lần, vui lòng thử lại sau"
             );
         }
+
     }
 
-    @Override
-    public void recordFailure(String username, String ipAddress) {
-        incrementWithTtl(userKey(username));
-        incrementWithTtl(ipKey(ipAddress));
-    }
+    // rate:login:user:alice
+    //  rate:login:ip:127.0.0.1
 
-    @Override
-    public void reset(String username, String ipAddress) {
-        redissonClient.getAtomicLong(userKey(username)).delete();
-        redissonClient.getAtomicLong(ipKey(ipAddress)).delete();
-    }
-
-    private long failureCount(String key) {
-        return redissonClient.getAtomicLong(key).get();
-    }
-
-    private void incrementWithTtl(String key) {
-        RAtomicLong counter = redissonClient.getAtomicLong(key);
-        if (counter.incrementAndGet() == 1) {
-            counter.expire(interval);
-        }
-    }
 
     private String userKey(String username) {
         String value = username == null

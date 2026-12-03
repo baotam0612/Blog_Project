@@ -4,6 +4,7 @@ import com.backlog.backend.model.dto.UserAuthCacheDTO;
 import com.backlog.backend.service.TokenHash;
 import com.backlog.backend.service.TokenBlacklistService;
 import com.backlog.backend.service.UserAuthCacheService;
+import com.backlog.backend.filter.ApiRateLimitFilter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -22,6 +23,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.config.http.SessionCreationPolicy;
 
@@ -40,7 +42,8 @@ public class SecurityConfig {
     // Chứa toàn bộ chuỗi filter và rule URL
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity,
-                                            JwtAuthenticationConverter jwtAuthenticationConverter) throws Exception {
+                                            JwtAuthenticationConverter jwtAuthenticationConverter,
+                                            ApiRateLimitFilter apiRateLimitFilter) throws Exception {
         httpSecurity.authorizeHttpRequests(request ->
                 request.requestMatchers(HttpMethod.POST, "/api/v1/users", "/api/v1/auth/token", "/api/v1/auth/introspect").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/users/me").authenticated()
@@ -54,6 +57,7 @@ public class SecurityConfig {
         httpSecurity.oauth2ResourceServer(oauth2 ->
                 oauth2.jwt(jwtConfigurer -> jwtConfigurer.jwtAuthenticationConverter(jwtAuthenticationConverter)));
 
+        httpSecurity.addFilterAfter(apiRateLimitFilter, BearerTokenAuthenticationFilter.class);
         httpSecurity.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
         httpSecurity.csrf(AbstractHttpConfigurer::disable);
         return httpSecurity.build();

@@ -38,17 +38,12 @@ public class AuthController {
         String username = authRequest.getUsername();
         String ipAddress = request.getRemoteAddr();
 
+       // Kiểm tra và tiêu thụ 1 token từ bucket username + IP
         loginRateLimitService.checkAllowed(username, ipAddress);
 
-        AuthResponse res;
-        try {
-            res = authService.authenticate(authRequest);
-        } catch (BadCredentialsException | UsernameNotFoundException ex) {
-            loginRateLimitService.recordFailure(username, ipAddress);
-            throw ex;
-        }
+        // Xác thực username/password, trả lỗi 401 nếu sai
+        AuthResponse res = authService.authenticate(authRequest);
 
-        loginRateLimitService.reset(username, ipAddress);
         return  new PayloadResponse(HttpStatus.OK, "Authenticated", res);
     }
 

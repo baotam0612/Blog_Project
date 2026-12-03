@@ -110,6 +110,7 @@ public class PostAttachmentController {
                 .build();
     }
 
+    //Parse Media Type
     private MediaType parseMediaType(String contentType) {
         try {
             return MediaType.parseMediaType(contentType);
