@@ -97,6 +97,7 @@ public class SecurityConfig {
     //Nhận chuỗi JWT, kiểm tra chữ ký, expiry, blacklist; rồi trả về object Jwt
     @Bean
     JwtDecoder jwtDecoder(TokenBlacklistService tokenBlacklistService){
+
         // gồm 2 thông số secret va algo
         byte[] secret = Base64.getDecoder().decode(SIGNER_KEY);
         SecretKeySpec secretKeySpec = new SecretKeySpec(secret, "HS256");
